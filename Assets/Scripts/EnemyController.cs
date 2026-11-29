@@ -30,7 +30,6 @@ public class EnemyController : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
 
-        // Buscar automáticamente al jugador en la escena mediante su Tag "Player"
         GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
         if (playerObj != null)
         {
@@ -40,19 +39,16 @@ public class EnemyController : MonoBehaviour
 
     void Update()
     {
-        // Si el enemigo muere, no se mueve ni ataca (pero sigue presente)
-        if (isDead) return;
+        if (isDead || Time.timeScale == 0f) return;
 
         if (playerTransform != null)
         {
             float distanceToPlayer = Vector3.Distance(transform.position, playerTransform.position);
 
-            // Persecución si está dentro de la distancia configurada (5m)
             if (distanceToPlayer <= detectionRange)
             {
                 MoveTowardsPlayer();
 
-                // Intentar atacar si está a rango
                 if (distanceToPlayer <= attackRange)
                 {
                     TryAttackPlayer();
@@ -60,7 +56,6 @@ public class EnemyController : MonoBehaviour
             }
             else
             {
-                // Si el jugador sale del rango, detiene su movimiento horizontal
                 rb.linearVelocity = new Vector3(0, rb.linearVelocity.y, 0);
             }
         }
@@ -68,20 +63,17 @@ public class EnemyController : MonoBehaviour
 
     void MoveTowardsPlayer()
     {
-        // Calcular dirección hacia el jugador
         Vector3 direction = (playerTransform.position - transform.position).normalized;
-        direction.y = 0; // Mantener movimiento en el plano horizontal
+        direction.y = 0;
 
-        // Rotar hacia el jugador
         if (direction != Vector3.zero)
         {
             Quaternion targetRotation = Quaternion.LookRotation(direction);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, Time.deltaTime * 5f);
         }
 
-        // Mover usando el Rigidbody
         Vector3 targetVelocity = direction * moveSpeed;
-        targetVelocity.y = rb.linearVelocity.y; // Mantener gravedad
+        targetVelocity.y = rb.linearVelocity.y;
         rb.linearVelocity = targetVelocity;
     }
 
@@ -96,8 +88,7 @@ public class EnemyController : MonoBehaviour
 
     void ShootAtPlayer()
     {
-        // Simulamos el Raycast de ataque del enemigo hacia el jugador
-        Vector3 rayOrigin = transform.position + Vector3.up * 0.5f; // Altura del pecho/ojos del enemigo
+        Vector3 rayOrigin = transform.position + Vector3.up * 0.5f;
         Vector3 rayDirection = (playerTransform.position - rayOrigin).normalized;
 
         RaycastHit hit;
@@ -105,7 +96,6 @@ public class EnemyController : MonoBehaviour
         {
             if (hit.collider.CompareTag("Player"))
             {
-                // Intentamos aplicar daño al script del jugador (PlayerController)
                 PlayerController player = hit.collider.GetComponent<PlayerController>();
                 if (player != null)
                 {
@@ -116,7 +106,6 @@ public class EnemyController : MonoBehaviour
         }
     }
 
-    // Método para recibir daño del jugador
     public void TakeDamage(float amount)
     {
         if (isDead) return;
@@ -134,7 +123,6 @@ public class EnemyController : MonoBehaviour
     void Die()
     {
         isDead = true;
-        // Detener por completo su movimiento físico pero dejarlo visible en pantalla
         rb.linearVelocity = Vector3.zero;
         rb.isKinematic = true;
         Debug.Log("El enemigo ha muerto: ya no se mueve ni ataca, pero sigue presente.");
