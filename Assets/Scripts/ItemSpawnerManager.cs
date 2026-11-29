@@ -15,51 +15,53 @@ public class ItemSpawnerManager : MonoBehaviour
     [SerializeField] private GameObject coinPrefab;
     [SerializeField] private Transform[] coinSpawnPoints;
 
+    private readonly List<GameObject> spawnedAmmo = new List<GameObject>();
+    private readonly List<GameObject> spawnedCoins = new List<GameObject>();
+
+    void Start()
+    {
+        foreach (AmmoItem item in FindObjectsByType<AmmoItem>(FindObjectsSortMode.None))
+        {
+            spawnedAmmo.Add(item.gameObject);
+        }
+
+        foreach (CoinItem item in FindObjectsByType<CoinItem>(FindObjectsSortMode.None))
+        {
+            spawnedCoins.Add(item.gameObject);
+        }
+    }
+
     void Update()
     {
-        CheckAndRespawnAmmo();
-        CheckAndRespawnCoins();
-    }
+        spawnedAmmo.RemoveAll(item => item == null);
+        spawnedCoins.RemoveAll(item => item == null);
 
-    void CheckAndRespawnAmmo()
-    {
-        if (ammoPrefab == null || ammoSpawnPoints == null || ammoSpawnPoints.Length == 0) return;
-
-        AmmoItem[] activeAmmo = FindObjectsByType<AmmoItem>(FindObjectsSortMode.None);
-
-        if (activeAmmo.Length < minThreshold)
+        if (spawnedAmmo.Count < minThreshold)
         {
-            int toSpawn = maxItems - activeAmmo.Length;
-            SpawnItems(ammoPrefab, ammoSpawnPoints, toSpawn);
+            int toSpawn = maxItems - spawnedAmmo.Count;
+            SpawnBatch(ammoPrefab, ammoSpawnPoints, spawnedAmmo, toSpawn, "Munición");
+        }
+
+        if (spawnedCoins.Count < minThreshold)
+        {
+            int toSpawn = maxItems - spawnedCoins.Count;
+            SpawnBatch(coinPrefab, coinSpawnPoints, spawnedCoins, toSpawn, "Moneda");
         }
     }
 
-    void CheckAndRespawnCoins()
+    void SpawnBatch(GameObject prefab, Transform[] spawnPoints, List<GameObject> activeList, int count, string itemName)
     {
-        if (coinPrefab == null || coinSpawnPoints == null || coinSpawnPoints.Length == 0) return;
+        if (prefab == null || spawnPoints == null || spawnPoints.Length == 0) return;
 
-        CoinItem[] activeCoins = FindObjectsByType<CoinItem>(FindObjectsSortMode.None);
-
-        if (activeCoins.Length < minThreshold)
-        {
-            int toSpawn = maxItems - activeCoins.Length;
-            SpawnItems(coinPrefab, coinSpawnPoints, toSpawn);
-        }
-    }
-
-    void SpawnItems(GameObject prefab, Transform[] spawnPoints, int count)
-    {
-        // Buscar puntos de spawn que no tengan ya un ítem encima
         List<Transform> freePoints = new List<Transform>();
         foreach (Transform point in spawnPoints)
         {
             if (point == null) continue;
 
-            Collider[] overlaps = Physics.OverlapSphere(point.position, 0.5f);
             bool occupied = false;
-            foreach (Collider col in overlaps)
+            foreach (GameObject activeItem in activeList)
             {
-                if (col.GetComponent<AmmoItem>() != null || col.GetComponent<CoinItem>() != null)
+                if (activeItem != null && Vector3.Distance(activeItem.transform.position, point.position) < 0.75f)
                 {
                     occupied = true;
                     break;
@@ -74,21 +76,26 @@ public class ItemSpawnerManager : MonoBehaviour
 
         for (int i = 0; i < count; i++)
         {
+            Transform chosenPoint = null;
+
             if (freePoints.Count > 0)
             {
                 int randomIndex = Random.Range(0, freePoints.Count);
-                Instantiate(prefab, freePoints[randomIndex].position, Quaternion.identity);
+                chosenPoint = freePoints[randomIndex];
                 freePoints.RemoveAt(randomIndex);
             }
             else
             {
-                // Si todos los puntos están ocupados, usar uno aleatorio
-                Transform fallbackPoint = spawnPoints[Random.Range(0, spawnPoints.Length)];
-                if (fallbackPoint != null)
-                {
-                    Instantiate(prefab, fallbackPoint.position, Quaternion.identity);
-                }
+                chosenPoint = spawnPoints[Random.Range(0, spawnPoints.Length)];
+            }
+
+            if (chosenPoint != null)
+            {
+                GameObject newItem = Instantiate(prefab, chosenPoint.position, prefab.transform.rotation);
+                activeList.Add(newItem);
             }
         }
+
+        Debug.Log($"[Spawner] Respawneados {count} ítems de {itemName}. Total activo en escena: {activeList.Count}");
     }
 }
